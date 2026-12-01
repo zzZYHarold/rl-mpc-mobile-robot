@@ -1,42 +1,97 @@
-# 移动机器人避障：采样 MPC 与强化学习
+<div align="center">
 
-[English](README.en.md) · [快速开始](#快速开始) · [实验数据](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
+# RL + Sampling MPC 移动机器人智能避障与自适应控制
 
-**当 MPC 已经生成了一批可行轨迹，机器人该选哪一条？** 低速机器人靠近障碍物时，眼前几步既可以向前沿障碍绕行，也可以减速等待。采样模型预测控制（MPC）能预测这些动作的运动后果。我们研究的是，近端策略优化（PPO）能否从同一批合法候选中学会选择有利于到达目标的轨迹。
+**融合强化学习（PPO）与采样式模型预测控制（Sampling MPC）的仿真代码、诊断分析与可复算研究结果**
 
-## 一次候选选择如何发生
+[![Code License: MIT](https://img.shields.io/badge/Code-MIT-1B365D.svg)](LICENSE)
+[![Data & Figures: CC BY 4.0](https://img.shields.io/badge/Data%20%26%20Figures-CC%20BY%204.0-0F766E.svg)](LICENSES/CC-BY-4.0.txt)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](requirements-demo.txt)
+[![Release](https://img.shields.io/badge/Results-v1.0.0-C2410C.svg)](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
 
-<picture><source media="(max-width: 600px)" srcset="docs/figures/selector-zh-mobile.svg"><img src="docs/figures/selector-zh.png" alt="MPC 生成并筛查 256 条候选；PPO 选择合法索引，执行端复核首步命令，仿真回执进入下一步。下部展开 Actor 和 Critic。"></picture>
+[English](README.en.md) · [系统架构](#系统架构) · [实验结果](#实验结果与诊断) · [实车演示](#实车演示与硬件边界) · [快速开始](#快速开始) · [复现数据](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
 
-[查看矢量原图](docs/figures/selector-zh.svg)
+</div>
 
-**预测。** 每个 0.1 秒的仿真控制步，MPC 使用机器人状态、目标、障碍物几何和地图边界推演 256 条速度序列。每条轨迹压缩为 16 个特征，其中包括首步线速度与角速度、预测终点、朝目标推进的距离和最小净空。读者可以在源码里看到完整特征表和可行性掩码的生成过程。[候选生成与特征](rl_mpc/controllers/candidate_selector.py)
+---
 
-**选择。** 策略的上下文包含 36 维状态观测、2 维已执行命令和 1 维剩余时间。Actor 用同一个编码器处理每条候选，结合上下文打分，屏蔽非法项后取最高分或按概率采样。调换候选顺序，对应分数也随之调换。Critic 将合法候选的编码取均值，与上下文一起估计状态价值。它的输出用于学习。[掩码 Actor–Critic](rl_mpc/controllers/candidate_policy.py)
+## 核心成果与范式演进
 
-**执行。** 选择器返回当前批次中的索引。执行端核对批次编号与掩码，复核所选序列的第一步速度。若所有候选都失效，索引 256 成为唯一合法动作，请求停车。仿真返回新状态和实际施加的命令，回执通过检查后再推进控制步。[控制循环](rl_mpc/autonomy/selector_session.py) · [仿真环境](rl_mpc/envs/ppo_selector_env.py)
+在密集障碍与受限低速场景下，纯强化学习容易因缺少显式约束而超时停滞，纯 MPC 则受限于有限时域与人工代价。本项目围绕 **“MPC 生成并筛查可行轨迹 → PPO 在合法候选空间内择优 → 硬安全门控最终执行”** 的分层解耦思路，系统完成了多代控制接口的仿真对照、选择器机理诊断与实车低速链路验证。
 
-| 控制方式 | 高层输出 | 谁决定速度 |
-| --- | --- | --- |
-| [纯采样 MPC](rl_mpc/controllers/mpc_controller.py) | 按代价选出一段速度序列 | MPC 执行首步并重新规划；快速示例采用此方式。 |
-| [PPO 局部航点 → MPC](rl_mpc/envs/rl_mpc_env.py) | 机器人坐标系中的航点，每五个控制步更新 | MPC 在这五步内逐步求解速度。 |
-| [PPO 候选选择器](rl_mpc/controllers/candidate_selector.py) | 当前 MPC 批次中的合法索引 | 所选序列提供首步速度，执行端进行最终复核。 |
+| Phase 7C 百图基准 | 修正惩罚 λ* 收益 | 第 41/42 步切换诊断 | ROS VM 离线求解 |
+| :---: | :---: | :---: | :---: |
+| **2,000 回合 · 0 碰撞** | **修正量中位 −42.60%** | **6 / 6 全到达（0 门改写）** | **中位 64.6 ms（< 80 ms）** |
 
-## 两个实验回答了什么
+| 控制范式 | 接口分工 | 主要发现与核心瓶颈 | 代码入口 |
+| :--- | :--- | :--- | :--- |
+| **纯 PPO**（RL-only） | 端到端输出速度 `(v, ω)` | 缺显式约束，百图到达率 **3.33%**（96.7% 超时） | [`train_rl.py`](scripts/train_rl.py) |
+| **纯采样 MPC** | 滚动采样并按代价择优 | 仿真真值下达 **88.00%**、0 碰撞；低速停滞已从 66 降至 0 | [`mpc_controller.py`](rl_mpc/controllers/mpc_controller.py) |
+| **动作 / 航点级 RL+MPC** | PPO 提议速度或局部航点，MPC 修正/跟踪 | 百图达 **85.33%**、0 碰撞；λ* 使修正量降 **42.60%** | [`rl_mpc_env.py`](rl_mpc/envs/rl_mpc_env.py) |
+| **PPO 候选选择器**（主架构） | MPC 生成 256 合法候选，PPO 掩码选索引 | 安全筛查与策略解耦，全不可行时进入 `256` 号停车分支 | [`candidate_selector.py`](rl_mpc/controllers/candidate_selector.py) |
 
-![上图显示三个训练种子的控制修正量均下降；下图显示轮换起点后 argmax 到达数上升、概率采样到达数下降。](docs/figures/results-zh.png)
+## 系统架构
 
-**动作级融合能否减少 MPC 对策略的修正？** Phase 7C 研究的是较早的接口：策略提出物理参考速度，MPC 对它进行修正。在无附加扰动的 MuJoCo 差速仿真中，每个配置、每个训练种子评估相同的 50 张随机与 50 张困难未见地图。基线与目标配置按种子 51、52、53 等权汇总，成功率均为 **85.33%**。三个种子的修正量中位数均下降。先在各自种子内计算相对降幅，再取平均，得到 **42.60%**。[逐种子数据 `phase7c_clean.csv`](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
+<p align="center">
+  <img src="docs/figures/selector-zh.png" alt="MPC 候选生成与置换等变 PPO 候选选择系统架构图" width="100%" />
+</p>
 
-**让选择器轮换训练起点，有助于到达目标吗？** 在同一空场的三个训练起点上，用种子 25–27 比较原采样方式与轮换方式，评估窗口为 300 步。始终选最高分动作时，到达数从 **2/9 升至 6/9**；按策略概率采样时，从 **23/27 降至 18/27**。轮换起点改善了这组起点上的确定性决策，但采样结果变差，尚无据此推广到未见障碍地图的证据。[到达计数 `selector_300.csv`](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
+<p align="center">
+  <sub>图 1　MPC 候选生成与置换等变可掩码 PPO 候选选择系统架构 · <a href="docs/figures/selector-zh.svg">查看矢量原图 (SVG)</a></sub>
+</p>
 
-### 硬件与离线计时
+- **候选生成与可行性筛查**（[`candidate_selector.py`](rl_mpc/controllers/candidate_selector.py)）：每 `0.1 s` 控制步由采样 MPC 推演 256 条速度序列，提取 16 维轨迹特征并基于障碍几何与地图边界生成可行性掩码。
+- **置换等变 Actor–Critic 择优**（[`candidate_policy.py`](rl_mpc/controllers/candidate_policy.py)）：共享候选编码器对 256 条候选等变打分（候选重排不改变对应得分），合法掩码屏蔽非法动作；Critic 对合法候选编码均值池化估计状态价值，并支持 `sg[·]` 梯度阻断诊断。
+- **硬安全门控与回执闭环**（[`selector_session.py`](rl_mpc/autonomy/selector_session.py) · [`ppo_selector_env.py`](rl_mpc/envs/ppo_selector_env.py)）：执行端核对批次编号与掩码后提取所选序列的首步 `(v, ω)`；当全部候选均不可行时，索引 `256` 成为唯一合法动作触发系统停车，经回执校验后推进下一控制步。
 
-现场观察到低速响应和停车。控制更新出现间断，实车连续闭环避障与到点仍待验证。C0 补丁只经过离线验证。同一输入在两种环境各重放 20 次，首次调用与后续 19 次中位数在 WSL 为 **43.227 / 41.459 ms**，在 ROS 虚拟机为 **91.453 / 64.633 ms**。ROS 虚拟机的首次调用超过了 80 ms 预算。[逐次耗时 `c0_timing.csv`](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
+## 实验结果与诊断
+
+### 1. Phase 7C 百图多工况基准
+
+<p align="center">
+  <img src="docs/figures/fig-phase7c-zh.png" alt="Phase 7C 四控制器百图多工况到达率对比与 lambda* 修正量降幅" width="100%" />
+</p>
+
+在 100 张全新未见地图（50 随机 + 50 困难，MuJoCo 差速仿真，合计 2,000 回合）中，四类控制器均实现 **0 碰撞**；学习方法按独立训练种子等权汇总，纯 MPC\* 使用仿真真值几何作参考。引入修正惩罚 λ* 后，标准工况维持 **85.33%** 到达率，且 3/3 训练种子（51–53）的 PPO–MPC 控制修正量中位数全部下降，等权相对降幅 **42.60%**。
+
+### 2. PPO 候选选择器机理诊断
+
+<p align="center">
+  <img src="docs/figures/fig-selector-diag-zh.png" alt="共享价值梯度阻断学习曲线与第 41/42 步切换对照" width="100%" />
+</p>
+
+在固定左右方向合成任务上，对 Critic 侧共享候选编码施加 `sg[·]` 梯度阻断虽更早突破 80% 达标线（608 vs 962 步），但末两轮退化至 **25.3%**（无熵基线 84.5%），说明单纯阻断共享价值梯度并非稳定修复。在 6 组固定空场起点的第 41/42 步切换对照中，将已偏航轨迹交给 MPC 接管可救回全部 3 条原失败回合（**6/6** 到达，2,193 步安全门改写为 0），而由 MPC 起步交回 PPO 仍停留在 **3/6**，将瓶颈精确收束至偏航状态下的纠偏候选排序。
+
+### 3. 三起点轮换采样与 C0 离线实时性
+
+<p align="center">
+  <img src="docs/figures/fig-sampling-timing-zh.png" alt="三起点轮换采样到达对比与 C0 离线 20 次求解耗时折线图" width="100%" />
+</p>
+
+在同一空场的三个训练起点上（种子 25–27，300 步评估窗口），轮换起点采样将确定性 `argmax` 到达数从 **2/9 提升至 6/9**，但按策略概率采样从 **23/27 降至 18/27**（低于共享均匀基线 8/9），因此暂缓采用。在 C0 补丁的 20 次同包离线重放计时中，WSL 本机冷启动 / 后续中位耗时为 **43.2 / 41.5 ms**；ROS 虚拟机仅首次冷启动（91.5 ms）超出 80 ms 实时预算，后续 19 次中位 **64.6 ms**（最大 73.7 ms < 80 ms），且 20 次动作输出完全一致。
+
+## 实车演示与硬件边界
+
+<p align="center">
+  <img src="docs/figures/real-robot-demo.gif" alt="SCOUT MINI 搭载 Livox Mid-360 室内受控低速绕障演示" width="600" />
+</p>
+
+<p align="center">
+  <sub>SCOUT MINI 搭载 Livox Mid-360 室内受控低速绕障演示（4× 加速静音预览，原始时长 43 s，已清除音轨与设备元数据）</sub>
+</p>
+
+| 验证阶段 | 试验范围与条件 | 核心定量指标与当前边界 |
+| :--- | :--- | :--- |
+| **低速 MPC 修复** | 128 低速条件 + 260 扰动用例 | 整段停滞 **66 → 0**；零前进比 **69.1% → 27.1%**；260 扰动全到达 |
+| **Livox Mid-360 静态验证** | 空 / 前 / 左 / 右四场景 | 修正外参多余 180° 翻转后，三向障碍命中率 **100% / 91.9% / 88.4%** |
+| **SCOUT MINI 控制链路** | 双 TCP 通道隔离（`0.35 s` watchdog） | 静态无运动 **30.09 s** 零越界；低速走通 CAN、看门狗与急停闭环 |
+| **ROS VM 离线求解计时** | 20 次同包 C0 离线重放 | 后续 19 次中位 **64.6 ms**、最大 **73.7 ms < 80 ms**（冷启动 91.5 ms） |
+
+> **边界说明**：以上各阶段均独立评测，不混拼跨阶段成功率；实车当前仅完成低速链路、急停与室内受控绕障演示，长程自主避障与到点闭环仍待独立验证。
 
 ## 快速开始
 
-在 Linux 或 WSL 的 Python 3.10 环境运行纯 MPC 仿真。示例使用 CPU。
+在 Linux / WSL 的 Python 3.10+ 环境下运行纯 CPU 采样 MPC 避障示例：
 
 ```bash
 git clone https://github.com/zzZYHarold/rl-mpc-mobile-robot.git
@@ -47,28 +102,41 @@ python -m pip install -r requirements-demo.txt
 python scripts/run_demo.py --controller mpc --world simple --seed 7
 ```
 
-参考输出如下。路径长和最小间隙的单位均为米。脚本将轨迹保存到 `results/demo_mpc.png`。
+参考输出（单位：米），轨迹保存至 `results/demo_mpc.png`：
 
 ```text
 controller=mpc world=simple seed=7 success=True collision=False timeout=False path_length=8.756 steps=155 min_clearance=0.200
 ```
 
-![种子 7 的纯 MPC 在简单场景内绕过障碍并到达目标](docs/figures/mpc-simple-seed7.png)
+<p align="center">
+  <img src="docs/figures/mpc-simple-seed7.png" alt="种子 7 纯采样 MPC 在简单障碍场景中的避障轨迹" width="440" />
+</p>
 
-## 使用这份仓库
+### 单元测试与一键复算重绘
 
-- **运行仿真。** 上面的种子 7 轨迹展示纯 MPC 的一次导航。更多入口和控制器回归命令见[脚本导航](scripts/README.md)。
-- **复算与重绘。** 从仓库根目录执行下列命令，校验并解压 [results v1](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)。三张 CSV 支持文中统计量的复算。重演逐地图 MuJoCo 实验还需原始实验输入。
-- **阅读选择器。** 从 [Gym 环境](rl_mpc/envs/ppo_selector_env.py)的一次 step 跟进[控制循环](rl_mpc/autonomy/selector_session.py)，对照[策略网络](rl_mpc/controllers/candidate_policy.py)与[接口配置](configs/ppo_selector_contract.json)。
+```bash
+# 1. 运行控制器与环境单元测试
+python -m unittest discover -s tests
+
+# 2. 基于仓内脱敏汇总表 docs/data/ 一键重绘全部中英结果图
+python scripts/plot_results.py --language both
+```
+
+如需独立校验公开 Release [`results-v1.0.0`](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0) 的原始脱敏包：
 
 ```bash
 curl -fLO https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/download/results-v1.0.0/rl-mpc-results-redacted-v1.zip
 echo '0faad338b289a4afd1a3bab4cbded3d2da8803725adb63c2198e66ce31c66c39  rl-mpc-results-redacted-v1.zip' | sha256sum -c -
 python3 -m zipfile -e rl-mpc-results-redacted-v1.zip results-v1
 python3 results-v1/verify.py
-python scripts/plot_results.py results-v1 --output results/comparisons.png
 ```
 
-绘图命令默认生成英文标签。中文图可加 `--language zh`，需要支持中文的字体，可用 `--font` 指定字体文件。
+可选 PPO 训练依赖与更多运行入口见 [`scripts/README.md`](scripts/README.md)。
 
-代码采用 [MIT](LICENSE)，自有图表和结果数据采用 [CC BY 4.0](LICENSES/CC-BY-4.0.txt)。[许可与署名](LICENSING.md)
+## 局限性与许可
+
+- **感知假设边界**：纯 MPC 基准与候选选择器仿真当前使用已知静态障碍几何，不直接等同于纯 LiDAR 感知下的性能表现。
+- **泛化与硬件边界**：选择器在空场三起点轮换中呈现出确定性提升与概率采样下降的分歧，尚未推广验证至未见障碍地图；实车自主长程导航尚未验证。
+- **归档范围**：公开仓内提供全部核心仿真源码、[`docs/data/`](docs/data/) 脱敏汇总表与可重绘脚本；完整逐地图原始日志与训练权重保留在团队私有归档中。
+
+代码采用 [MIT License](LICENSE)，项目自有图表、演示动图与结果数据采用 [CC BY 4.0](LICENSES/CC-BY-4.0.txt)，署名方式见 [`LICENSING.md`](LICENSING.md)。

@@ -1,42 +1,97 @@
-# Mobile robot obstacle avoidance with sampling MPC and reinforcement learning
+<div align="center">
 
-[中文](README.md) · [Quick start](#quick-start) · [Experiment data](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
+# RL + Sampling MPC for Mobile Robot Obstacle Avoidance
 
-**Once MPC has generated feasible trajectories, which one should the robot follow?** A slow-moving robot approaching an obstacle can make progress along its edge or slow down and wait. Sampling model predictive control (MPC) predicts the consequences of those velocity commands. We studied whether a policy trained with proximal policy optimization (PPO) could choose goal-reaching trajectories from the same set of legal candidates.
+**Simulation code, diagnostic studies, and reproducible research results combining Proximal Policy Optimization (PPO) with Sampling MPC**
 
-## One candidate-selection decision
+[![Code License: MIT](https://img.shields.io/badge/Code-MIT-1B365D.svg)](LICENSE)
+[![Data & Figures: CC BY 4.0](https://img.shields.io/badge/Data%20%26%20Figures-CC%20BY%204.0-0F766E.svg)](LICENSES/CC-BY-4.0.txt)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](requirements-demo.txt)
+[![Release](https://img.shields.io/badge/Results-v1.0.0-C2410C.svg)](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
 
-<picture><source media="(max-width: 600px)" srcset="docs/figures/selector-en-mobile.svg"><img src="docs/figures/selector-en.png" alt="MPC generates and screens 256 trajectories. PPO selects a legal index, the executor checks its first command and the simulated plant returns feedback. The lower panel expands the actor and critic."></picture>
+[中文](README.md) · [Architecture](#system-architecture) · [Results](#experimental-results--diagnostics) · [Hardware Demo](#real-robot-demo--hardware-boundaries) · [Quick Start](#quick-start) · [Release Data](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
 
-[Open the vector diagram](docs/figures/selector-en.svg)
+</div>
 
-**Predict.** Every 0.1 s of simulated time, MPC rolls out 256 velocity sequences using the robot state, goal, obstacle geometry and map bounds. It summarizes each trajectory with 16 features, including the first linear and angular velocities, predicted endpoint, progress toward the goal and minimum clearance. The candidate generator defines these features and constructs the feasibility mask. [Candidate generator and feature definitions](rl_mpc/controllers/candidate_selector.py)
+---
 
-**Select.** The policy context combines a 36-dimensional state observation, the two components of the applied command and one time-remaining value. The actor applies the same encoder to every candidate, scores each one in context and masks invalid scores before sampling or taking the argmax. Reordering candidates reorders their scores. The critic combines the mean of the legal candidate embeddings with the context to estimate state value for learning. [Masked actor–critic](rl_mpc/controllers/candidate_policy.py)
+## Highlights & Paradigm Evolution
 
-**Execute.** The selector returns an index into the current batch. The executor checks the batch ID and action mask, then gates the first command of the selected sequence. If all candidates are invalid, index 256 is the only legal action and requests a stop. The simulator returns its new state and applied command. The control clock advances after the receipt is validated. [Control loop](rl_mpc/autonomy/selector_session.py) · [Simulation environment](rl_mpc/envs/ppo_selector_env.py)
+In cluttered, low-speed navigation, end-to-end reinforcement learning frequently stalls without explicit physical constraints, while pure sampling MPC depends heavily on finite horizons and hand-tuned costs. We investigate a decoupled hierarchical design—**MPC generates and screens feasible trajectories, PPO selects among legal candidates, and a hard safety gate validates execution**—alongside multi-generation simulation benchmarks, selector diagnostics, and low-speed hardware link verification.
 
-| Controller | High-level output | Source of the velocity command |
-| --- | --- | --- |
-| [Sampling MPC](rl_mpc/controllers/mpc_controller.py) | A velocity sequence selected by cost | MPC applies the first command and replans. The quick start runs this baseline. |
-| [PPO waypoint guidance → MPC](rl_mpc/envs/rl_mpc_env.py) | A robot-frame waypoint, updated every five control steps | MPC computes a velocity at each of those steps. |
-| [PPO candidate selector](rl_mpc/controllers/candidate_selector.py) | A legal index in the current MPC batch | The selected sequence supplies the first command for the final execution check. |
+| Phase 7C Benchmark | Correction Penalty λ* | Step 41/42 Handoff | ROS VM Offline Solve |
+| :---: | :---: | :---: | :---: |
+| **2,000 Episodes · 0 Collisions** | **−42.60% Median Correction** | **6 / 6 Arrivals (0 Gate Overrides)** | **64.6 ms Median (< 80 ms)** |
 
-## What the experiments show
+| Paradigm | Role Division | Key Findings & Bottlenecks | Entry Point |
+| :--- | :--- | :--- | :--- |
+| **Pure PPO** (RL-only) | Direct velocity output `(v, ω)` | Lacks explicit constraints; **3.33%** arrival across 100 unseen maps (96.7% timeout) | [`train_rl.py`](scripts/train_rl.py) |
+| **Pure Sampling MPC** | Receding-horizon rollout & cost ranking | **88.00%** arrival (oracle geometry), 0 collisions; low-speed stalls reduced 66 → 0 | [`mpc_controller.py`](rl_mpc/controllers/mpc_controller.py) |
+| **Action / Waypoint RL+MPC** | PPO proposes velocity or local waypoint; MPC tracks/corrects | **85.33%** arrival, 0 collisions; λ* cuts median correction by **42.60%** | [`rl_mpc_env.py`](rl_mpc/envs/rl_mpc_env.py) |
+| **PPO Candidate Selector** *(main)* | MPC rolls out 256 feasible candidates; PPO selects masked index | Decouples safety screening from decision-making; falls back to stop index `256` | [`candidate_selector.py`](rl_mpc/controllers/candidate_selector.py) |
 
-![All three seeds show smaller median corrections. Interleaving the training starts increased argmax arrivals and reduced arrivals under probability sampling.](docs/figures/results-en.png)
+## System Architecture
 
-**Can an action-level policy reduce how much MPC corrects it?** Phase 7C evaluated an earlier interface in which the policy proposed a physical velocity reference for MPC to correct. Under clean MuJoCo differential-drive dynamics, each configuration and training seed used the same 50 random and 50 hard unseen maps. With equal weight for seeds 51, 52 and 53, the baseline and target configurations both reached **85.33% success**. Median correction fell in all three seeds. Computing the relative reduction within each seed and then averaging gives **42.60%**. [Per-seed data in `phase7c_clean.csv`](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
+<p align="center">
+  <img src="docs/figures/selector-en.png" alt="MPC candidate generation and permutation-equivariant masked PPO candidate selection architecture" width="100%" />
+</p>
 
-**Does interleaving training starts help the selector reach the goal?** We compared the original sampling scheme with interleaved starts across seeds 25–27, using three training starts in one obstacle-free scene and a 300-step evaluation window. Under argmax evaluation, interleaving the starts increased arrivals from **2/9 to 6/9**. Under probability sampling, arrivals fell from **23/27 to 18/27**. The improvement was specific to deterministic decisions on these starts. Generalization to unseen obstacle maps remains open. [Arrival counts in `selector_300.csv`](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
+<p align="center">
+  <sub>Fig. 1. MPC candidate generation and permutation-equivariant masked PPO actor–critic architecture · <a href="docs/figures/selector-en.svg">Open vector diagram (SVG)</a></sub>
+</p>
 
-### Hardware observations and offline timing
+- **Candidate Generation & Feasibility Screening** ([`candidate_selector.py`](rl_mpc/controllers/candidate_selector.py)): Every `0.1 s` control step, sampling MPC rolls out 256 velocity sequences, extracts 16 trajectory features per candidate, and builds a binary feasibility mask from obstacle geometry and map bounds.
+- **Permutation-Equivariant Actor–Critic Selection** ([`candidate_policy.py`](rl_mpc/controllers/candidate_policy.py)): A shared candidate encoder scores all 256 rollouts equivariantly (reordering candidates reorders their scores identically), masking invalid actions before softmax selection. The critic mean-pools valid candidate embeddings to estimate state value and exposes a `sg[·]` gradient-detach diagnostic point.
+- **Hard Safety Gate & Receipt Loop** ([`selector_session.py`](rl_mpc/autonomy/selector_session.py) · [`ppo_selector_env.py`](rl_mpc/envs/ppo_selector_env.py)): The executor verifies the batch ID and mask before extracting the first step `(v, ω)`. If all 256 rollouts are invalid, index `256` becomes the sole legal action and triggers a deterministic stop; the control clock advances only after receipt validation.
 
-Field observations established low-speed response and stopping. Interruptions between control updates left continuous closed-loop avoidance and goal arrival unverified on the robot. The C0 patch was tested offline. Each environment replayed the same input 20 times. The first call and the median of the next 19 took **43.227 / 41.459 ms** on WSL and **91.453 / 64.633 ms** on the ROS virtual machine. The first VM call exceeded the 80 ms budget. [Individual calls in `c0_timing.csv`](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
+## Experimental Results & Diagnostics
 
-## Quick start
+### 1. Phase 7C Multi-Regime Benchmark (100 Unseen Maps)
 
-Run the CPU-only sampling MPC example on Linux or WSL with Python 3.10.
+<p align="center">
+  <img src="docs/figures/fig-phase7c-en.png" alt="Phase 7C four-controller arrival rates across clean and mismatch regimes and per-seed lambda* correction reduction" width="100%" />
+</p>
+
+Across 100 unseen MuJoCo differential-drive maps (50 random + 50 hard; 2,000 episodes total), every evaluated controller records **0 collisions**. Learned policies are equal-weighted over independent training seeds, while Pure MPC\* uses simulation truth geometry as a reference. Adding the correction penalty λ* preserves **85.33%** clean arrival rate while lowering median PPO–MPC control correction in 3/3 seeds (51–53) by an equal-weight mean of **42.60%**.
+
+### 2. PPO Candidate Selector Diagnostics
+
+<p align="center">
+  <img src="docs/figures/fig-selector-diag-en.png" alt="Shared value-gradient detach learning curve and Step 41/42 MPC-PPO handoff comparison" width="100%" />
+</p>
+
+On a controlled two-direction synthetic task, detaching critic gradients (`sg[·]`) from the shared candidate encoder crosses the 80% threshold earlier (608 vs 962 steps) but degrades late to **25.3%** (vs 84.5% baseline), showing that gradient detachment alone does not guarantee stability. In Step 41/42 closed-loop handoffs across six fixed obstacle-free starts, transferring off-heading PPO trajectories to MPC rescues all three prior failures (**6/6** arrivals, 0 hard-gate overrides over 2,193 steps), whereas transferring MPC to PPO remains at **3/6**—pinpointing off-heading recovery ranking as the core selector bottleneck.
+
+### 3. Interleaved Start Sampling & C0 Offline Latency
+
+<p align="center">
+  <img src="docs/figures/fig-sampling-timing-en.png" alt="Three-start interleaved sampling comparison and C0 offline 20-call solve latency" width="100%" />
+</p>
+
+Interleaving the three empty-map training starts across seeds 25–27 (300-step window) improves deterministic `argmax` arrivals from **2/9 to 6/9**, but reduces stochastic policy sampling from **23/27 to 18/27** (below the 8/9 uniform baseline), so adoption is deferred. In offline C0 timing replays (20 identical calls per environment), WSL runs at 43.2 ms cold / **41.5 ms** median, while the ROS VM exceeds the 80 ms budget only on its first call (91.5 ms) and stays at **64.6 ms** median (max 73.7 ms < 80 ms) with 20/20 matching actions.
+
+## Real-Robot Demo & Hardware Boundaries
+
+<p align="center">
+  <img src="docs/figures/real-robot-demo.gif" alt="SCOUT MINI with Livox Mid-360 controlled indoor low-speed obstacle avoidance demo" width="600" />
+</p>
+
+<p align="center">
+  <sub>SCOUT MINI with Livox Mid-360 controlled indoor low-speed obstacle avoidance demo (4× muted preview of 43 s recording; audio and device metadata stripped)</sub>
+</p>
+
+| Verification Stage | Scope & Setup | Quantitative Metrics & Current Boundary |
+| :--- | :--- | :--- |
+| **Low-Speed MPC Repair** | 128 low-speed cases + 260 disturbed maps | Full-episode stalls **66 → 0**; zero-forward ratio **69.1% → 27.1%**; 260/260 arrived |
+| **Livox Mid-360 Static Check** | Empty / Front / Left / Right scenes | After removing redundant 180° extrinsic flip: **100% / 91.9% / 88.4%** hit rates |
+| **SCOUT MINI Control Link** | Dual-TCP isolation (`0.35 s` watchdog) | **30.09 s** zero-violation static check; low-speed CAN, watchdog & e-stop verified |
+| **ROS VM Offline Timing** | 20 identical offline C0 calls | Subsequent 19 calls: **64.6 ms** median, **73.7 ms** max < 80 ms (cold start 91.5 ms) |
+
+> **Scope note**: Each verification stage was evaluated independently and cannot be combined into an end-to-end hardware score. On-robot experiments cover low-speed link checks, e-stop behavior, and controlled indoor obstacle-avoidance demos; long-horizon autonomous closed-loop navigation on hardware remains unverified.
+
+## Quick Start
+
+Run the CPU-only sampling MPC simulation example on Linux or WSL (Python 3.10+):
 
 ```bash
 git clone https://github.com/zzZYHarold/rl-mpc-mobile-robot.git
@@ -47,28 +102,41 @@ python -m pip install -r requirements-demo.txt
 python scripts/run_demo.py --controller mpc --world simple --seed 7
 ```
 
-The reference run prints the following line and writes `results/demo_mpc.png`. Path length and minimum clearance are in metres.
+Reference output (lengths in metres), saving `results/demo_mpc.png`:
 
 ```text
 controller=mpc world=simple seed=7 success=True collision=False timeout=False path_length=8.756 steps=155 min_clearance=0.200
 ```
 
-![Sampling MPC reaches the goal around obstacles in the simple world with seed 7](docs/figures/mpc-simple-seed7.png)
+<p align="center">
+  <img src="docs/figures/mpc-simple-seed7.png" alt="Sampling MPC trajectory around obstacles in the simple world with seed 7" width="440" />
+</p>
 
-## Using this repository
+### Tests & One-Command Figure Replot
 
-- **Run a simulation.** The seed-7 trajectory above illustrates one pure MPC run. The [script guide](scripts/README.md) lists simulator entry points and controller tests.
-- **Recalculate and replot.** From the repository root, verify and extract the [results v1 release](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0) with the commands below. The three CSVs reproduce the reported statistics. Per-map MuJoCo replay requires additional experiment inputs.
-- **Read the selector.** Follow one step from the [Gym environment](rl_mpc/envs/ppo_selector_env.py) into the [control loop](rl_mpc/autonomy/selector_session.py), with the [policy network](rl_mpc/controllers/candidate_policy.py) and [interface configuration](configs/ppo_selector_contract.json) alongside.
+```bash
+# 1. Run controller and environment unit tests
+python -m unittest discover -s tests
+
+# 2. Regenerate all bilingual result figures from docs/data/
+python scripts/plot_results.py --language both
+```
+
+To independently verify the immutable [`results-v1.0.0`](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0) release archive:
 
 ```bash
 curl -fLO https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/download/results-v1.0.0/rl-mpc-results-redacted-v1.zip
 echo '0faad338b289a4afd1a3bab4cbded3d2da8803725adb63c2198e66ce31c66c39  rl-mpc-results-redacted-v1.zip' | sha256sum -c -
 python3 -m zipfile -e rl-mpc-results-redacted-v1.zip results-v1
 python3 results-v1/verify.py
-python scripts/plot_results.py results-v1 --output results/comparisons.png
 ```
 
-The plot defaults to English. To render Chinese labels, add `--language zh` and install a CJK font or pass its path with `--font`.
+See [`scripts/README.md`](scripts/README.md) for optional PPO training dependencies (`requirements.txt`) and additional simulation scripts.
 
-Code is licensed under [MIT](LICENSE). Project-owned figures and result data use [CC BY 4.0](LICENSES/CC-BY-4.0.txt). [Licensing and attribution](LICENSING.md)
+## Limitations & Licensing
+
+- **Perception boundary**: Pure MPC reference runs and candidate-selector simulations use known static obstacle geometry rather than raw LiDAR-only perception.
+- **Generalization & hardware boundary**: Interleaved start training improved deterministic `argmax` at the cost of stochastic sampling on three empty-map starts, and generalization to unseen obstacle maps—as well as autonomous long-horizon hardware navigation—remains open.
+- **Archive boundary**: This public repository provides core simulation code, de-identified CSV summaries in [`docs/data/`](docs/data/), and plotting scripts; full raw training logs, checkpoints, and per-map replays remain in private team archives.
+
+Code is licensed under the [MIT License](LICENSE). Project-owned figures, demo media, and result datasets are licensed under [CC BY 4.0](LICENSES/CC-BY-4.0.txt). See [`LICENSING.md`](LICENSING.md) for attribution details.

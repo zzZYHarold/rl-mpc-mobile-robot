@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="356" height="739" viewBox="0 0 356 739" role="img">
+<title>候选选择架构</title>
+<rect width="356" height="739" rx="12" fill="#f6f8fb"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#405873"/></marker></defs>
+<g font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#19364a">
+<text x="20" y="32" font-size="23" font-weight="650">仿真控制回路</text>
+<rect x="20" y="47" width="316" height="58" rx="6" fill="#e8f1fb" stroke="#8196a3"/>
+<text x="29" y="70" font-size="15" font-weight="650">观测、目标和机器人状态</text>
+<text x="29" y="92" font-size="13" font-weight="400">激光雷达、已执行命令、剩余时间</text>
+<rect x="20" y="128" width="316" height="58" rx="6" fill="#e8f1fb" stroke="#8196a3"/>
+<text x="29" y="151" font-size="15" font-weight="650">采样 MPC 预测与筛查</text>
+<text x="29" y="173" font-size="13" font-weight="400">256 条轨迹，每条 16 维特征</text>
+<path d="M178 105V125" fill="none" stroke="#405873" stroke-width="1.7" marker-end="url(#a)"/>
+<rect x="20" y="214" width="149" height="58" rx="6" fill="#e4f4ee" stroke="#8196a3"/>
+<text x="29" y="237" font-size="15" font-weight="650">有合法候选</text>
+<text x="29" y="259" font-size="13" font-weight="400">PPO 掩码评分</text>
+<rect x="187" y="214" width="149" height="58" rx="6" fill="#fff1dc" stroke="#8196a3"/>
+<text x="196" y="237" font-size="15" font-weight="650">全部失效</text>
+<text x="196" y="259" font-size="13" font-weight="400">索引 256 停车</text>
+<path d="M178 186V199H93V211" fill="none" stroke="#405873" stroke-width="1.7" marker-end="url(#a)"/>
+<path d="M178 186V199H261V211" fill="none" stroke="#405873" stroke-width="1.7" marker-end="url(#a)"/>
+<rect x="20" y="298" width="316" height="58" rx="6" fill="#e8f1fb" stroke="#8196a3"/>
+<text x="29" y="321" font-size="15" font-weight="650">提交索引并复核首步命令</text>
+<text x="29" y="343" font-size="13" font-weight="400">校验批次与掩码，给出速度或停车命令</text>
+<path d="M93 272V295" fill="none" stroke="#405873" stroke-width="1.7" marker-end="url(#a)"/>
+<path d="M261 272V295" fill="none" stroke="#405873" stroke-width="1.7" marker-end="url(#a)"/>
+<rect x="20" y="381" width="316" height="58" rx="6" fill="#e8f1fb" stroke="#8196a3"/>
+<text x="29" y="404" font-size="15" font-weight="650">仿真执行与回执</text>
+<text x="29" y="426" font-size="13" font-weight="400">新状态和实际命令回到下一控制步</text>
+<path d="M178 356V378" fill="none" stroke="#405873" stroke-width="1.7" marker-end="url(#a)"/>
+<path d="M20 410H8V76H17" fill="none" stroke="#405873" stroke-width="1.7" marker-end="url(#a)"/>
+<text x="20" y="477" font-size="23" font-weight="650">Actor 与 Critic</text>
+<rect x="20" y="494" width="316" height="58" rx="6" fill="#e4f4ee" stroke="#8196a3"/>
+<text x="29" y="517" font-size="15" font-weight="650">上下文编码与共享候选编码</text>
+<text x="29" y="539" font-size="13" font-weight="400">上下文 39 → 64；每个候选 16 → 64</text>
+<rect x="30" y="578" width="306" height="58" rx="6" fill="#e4f4ee" stroke="#8196a3"/>
+<text x="39" y="601" font-size="15" font-weight="650">Actor · 逐候选评分</text>
+<text x="39" y="623" font-size="13" font-weight="400">上下文与每条编码拼接，再应用动作掩码</text>
+<rect x="30" y="655" width="306" height="58" rx="6" fill="#e4f4ee" stroke="#8196a3"/>
+<text x="39" y="678" font-size="15" font-weight="650">Critic · 状态价值</text>
+<text x="39" y="700" font-size="13" font-weight="400">上下文与合法候选编码的均值拼接</text>
+<path d="M20 524H8V607H27" fill="none" stroke="#405873" stroke-width="1.7" marker-end="url(#a)"/>
+<path d="M8 607V684H27" fill="none" stroke="#405873" stroke-width="1.7" marker-end="url(#a)"/>
+</g></svg>

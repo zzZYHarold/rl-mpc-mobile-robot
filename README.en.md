@@ -1,25 +1,39 @@
-# Reinforcement learning and MPC for mobile robot obstacle avoidance
+# Mobile robot obstacle avoidance with sampling MPC and reinforcement learning
 
-[中文](README.md) · [Simulation and control code](rl_mpc/) · [Results and data](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
+[中文](README.md) · [Quick start](#quick-start) · [Experiment data](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
 
-How should a mobile robot turn LiDAR readings, a goal and its state into linear and angular velocity commands? This project explored different roles for PPO policies alongside sampling-based model predictive control (MPC). The research has concluded. This repository contains a 2D simulator, a reproducible trajectory plot and selected de-identified measurements from three experiments.
+**Once MPC has generated feasible trajectories, which one should the robot follow?** A slow-moving robot approaching an obstacle can make progress along its edge or slow down and wait. Sampling model predictive control (MPC) predicts the consequences of those velocity commands. We studied whether a policy trained with proximal policy optimization (PPO) could choose goal-reaching trajectories from the same set of legal candidates.
 
-## Three controller architectures
+## One candidate-selection decision
 
-| Architecture | Decision at each step |
-| --- | --- |
-| [Sampling MPC](rl_mpc/controllers/mpc_controller.py) | Rolls out candidate velocity sequences, scores goal distance, obstacles and control effort, then executes the first command and replans. |
-| [PPO waypoint guidance → MPC](rl_mpc/envs/rl_mpc_env.py) | The policy proposes a waypoint in the robot frame. It is held for five control steps while MPC computes velocity commands each step. |
-| [PPO candidate selector](rl_mpc/controllers/candidate_policy.py) | MPC generates 256 candidates. The policy selects an index under a legal-action mask. A dedicated stop action handles the all-invalid case. |
+<a href="docs/figures/selector-en.svg"><picture>
+  <source media="(max-width: 600px)" srcset="docs/figures/selector-en-mobile.svg">
+  <img src="docs/figures/selector-en.png" alt="MPC generates and screens 256 trajectories. PPO selects a legal index, the executor checks its first command and the simulated plant returns feedback. The lower panel expands the actor and critic.">
+</picture></a>
 
-## Results
+**Predict.** Every 0.1 s of simulated time, MPC rolls out 256 velocity sequences using the robot state, goal, obstacle geometry and map bounds. It summarizes each trajectory with 16 features, including the first linear and angular velocities, predicted endpoint, progress toward the goal and minimum clearance. The candidate generator defines these features and constructs the feasibility mask. [Candidate generator and feature definitions](rl_mpc/controllers/candidate_selector.py)
 
-| Experiment and conditions | Observation |
-| --- | --- |
-| Phase 7C · clean MuJoCo differential-drive simulation | Each configuration and training seed was evaluated on 50 random and 50 hard unseen maps. Weighted equally across training seeds 51, 52 and 53, both historical physical-velocity-reference RL+MPC configurations achieved **85.33% success**. The target configuration reduced median control correction by **42.60%**, averaging the relative reductions computed per seed. |
-| PPO selector · three training starts in one obstacle-free scene | Across training seeds 25–27 with a 300-step evaluation window, interleaving the training starts increased argmax arrivals from **2/9 to 6/9**. Arrivals under probability sampling fell from **23/27 to 18/27**. |
+**Select.** The policy context combines a 36-dimensional state observation, the two components of the applied command and one time-remaining value. The actor applies the same encoder to every candidate, scores each one in context and masks invalid scores before sampling or taking the argmax. Reordering candidates reorders their scores. The critic combines the mean of the legal candidate embeddings with the context to estimate state value for learning. [Masked actor–critic](rl_mpc/controllers/candidate_policy.py)
 
-**Hardware status.** Field observations covered low-speed response and stopping. Interruptions between control updates left closed-loop avoidance and goal arrival unverified. The C0 patch was tested offline. Each environment replayed one input 20 times. The first call and the median of the next 19 took 43.227 and 41.459 ms on WSL, and 91.453 and 64.633 ms on the ROS virtual machine.
+**Execute.** The selector returns an index into the current batch. The executor checks the batch ID and action mask, then gates the first command of the selected sequence. If all candidates are invalid, index 256 is the only legal action and requests a stop. The simulator returns its new state and applied command. The control clock advances after the receipt is validated. [Control loop](rl_mpc/autonomy/selector_session.py) · [Simulation environment](rl_mpc/envs/ppo_selector_env.py)
+
+| Controller | High-level output | Source of the velocity command |
+| --- | --- | --- |
+| [Sampling MPC](rl_mpc/controllers/mpc_controller.py) | A velocity sequence selected by cost | MPC applies the first command and replans. The quick start runs this baseline. |
+| [PPO waypoint guidance → MPC](rl_mpc/envs/rl_mpc_env.py) | A robot-frame waypoint, updated every five control steps | MPC computes a velocity at each of those steps. |
+| [PPO candidate selector](rl_mpc/controllers/candidate_selector.py) | A legal index in the current MPC batch | The selected sequence supplies the first command for the final execution check. |
+
+## What the experiments show
+
+![All three seeds show smaller median corrections. Interleaving the training starts increased argmax arrivals and reduced arrivals under probability sampling.](docs/figures/results-en.png)
+
+**Can an action-level policy reduce how much MPC corrects it?** Phase 7C evaluated an earlier interface in which the policy proposed a physical velocity reference for MPC to correct. Under clean MuJoCo differential-drive dynamics, each configuration and training seed used the same 50 random and 50 hard unseen maps. With equal weight for seeds 51, 52 and 53, the baseline and target configurations both reached **85.33% success**. Median correction fell in all three seeds. Computing the relative reduction within each seed and then averaging gives **42.60%**. [Per-seed data in `phase7c_clean.csv`](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
+
+**Does interleaving training starts help the selector reach the goal?** We compared the original sampling scheme with interleaved starts across seeds 25–27, using three training starts in one obstacle-free scene and a 300-step evaluation window. Under argmax evaluation, interleaving the starts increased arrivals from **2/9 to 6/9**. Under probability sampling, arrivals fell from **23/27 to 18/27**. The improvement was specific to deterministic decisions on these starts. Generalization to unseen obstacle maps remains open. [Arrival counts in `selector_300.csv`](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
+
+### Hardware observations and offline timing
+
+Field observations established low-speed response and stopping. Interruptions between control updates left continuous closed-loop avoidance and goal arrival unverified on the robot. The C0 patch was tested offline. Each environment replayed the same input 20 times. The first call and the median of the next 19 took **43.227 / 41.459 ms** on WSL and **91.453 / 64.633 ms** on the ROS virtual machine. The first VM call exceeded the 80 ms budget. [Individual calls in `c0_timing.csv`](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
 
 ## Quick start
 
@@ -42,19 +56,20 @@ controller=mpc world=simple seed=7 success=True collision=False timeout=False pa
 
 ![Sampling MPC reaches the goal around obstacles in the simple world with seed 7](docs/figures/mpc-simple-seed7.png)
 
-## Recalculate results and explore the code
+## Using this repository
 
-The [results Release](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0) contains three CSVs with per-seed metrics, arrival counts and individual call timings. Its `verify.py` uses the Python standard library. The download command works anonymously once the repository is public.
+- **Run a simulation.** The seed-7 trajectory above illustrates one pure MPC run. The [script guide](scripts/README.md) lists simulator entry points and controller tests.
+- **Recalculate and replot.** From the repository root, verify and extract the [results v1 release](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0) with the commands below. The three CSVs reproduce the reported statistics. Per-map MuJoCo replay requires additional experiment inputs.
+- **Read the selector.** Follow one step from the [Gym environment](rl_mpc/envs/ppo_selector_env.py) into the [control loop](rl_mpc/autonomy/selector_session.py), with the [policy network](rl_mpc/controllers/candidate_policy.py) and [interface configuration](configs/ppo_selector_contract.json) alongside.
 
 ```bash
 curl -fLO https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/download/results-v1.0.0/rl-mpc-results-redacted-v1.zip
 echo '0faad338b289a4afd1a3bab4cbded3d2da8803725adb63c2198e66ce31c66c39  rl-mpc-results-redacted-v1.zip' | sha256sum -c -
 python3 -m zipfile -e rl-mpc-results-redacted-v1.zip results-v1
 python3 results-v1/verify.py
+python scripts/plot_results.py results-v1 --output results/comparisons.png
 ```
 
-The tables reproduce the statistics above. Per-map MuJoCo replay and trained policies require additional experiment inputs. The 2D quick start illustrates a single MPC navigation run.
+The plot defaults to English. To render Chinese labels, add `--language zh` and install a CJK font or pass its path with `--font`.
 
-- The [script guide](scripts/README.md) covers the simulation, PPO interfaces and controller tests.
-- The [configurations](configs/) define simulator and controller parameters, training defaults and selector actions.
-- Project-owned software uses [MIT](LICENSE). Project-owned reports, figures and result data use [CC BY 4.0](LICENSES/CC-BY-4.0.txt). See [licensing and attribution](LICENSING.md) for the script included in the data package.
+Code is licensed under [MIT](LICENSE). Project-owned figures and result data use [CC BY 4.0](LICENSES/CC-BY-4.0.txt). [Licensing and attribution](LICENSING.md)

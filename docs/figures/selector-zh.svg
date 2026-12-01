@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="752" height="874" viewBox="0 0 752 874" role="img" aria-labelledby="title desc">
+<title id="title">PPO 候选选择器</title>
+<desc id="desc">上图跟踪一个仿真控制步，下图展开策略评分和价值估计。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#405873"/></marker></defs>
+<rect width="752" height="874" rx="16" fill="#f6f8fb"/>
+<g font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<text x="42" y="40" font-size="26" font-weight="650" fill="#19364a">仿真控制回路</text>
+<text x="42" y="65" font-size="16" font-weight="400" fill="#19364a">控制周期 0.1 s · 每次只执行所选序列的第一步</text>
+<rect x="42" y="88" width="290" height="81" rx="9" fill="#e8f1fb" stroke="#366494" stroke-width="1.3"/>
+<text x="55" y="113" font-size="18" font-weight="650" fill="#366494">观测与当前状态</text>
+<text x="55" y="136" font-size="15" font-weight="400" fill="#19364a">激光雷达、目标、机器人状态</text>
+<text x="55" y="155" font-size="15" font-weight="400" fill="#19364a">记录已执行命令与剩余时间</text>
+<rect x="420" y="88" width="290" height="81" rx="9" fill="#e8f1fb" stroke="#366494" stroke-width="1.3"/>
+<text x="433" y="113" font-size="18" font-weight="650" fill="#366494">采样 MPC</text>
+<text x="433" y="136" font-size="15" font-weight="400" fill="#19364a">用场景几何和动力学预测 256 条轨迹</text>
+<text x="433" y="155" font-size="15" font-weight="400" fill="#19364a">提取每条轨迹的 16 维特征</text>
+<path d="M332 128 H417" fill="none" stroke="#405873" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="420" y="205" width="290" height="81" rx="9" fill="#e8f1fb" stroke="#366494" stroke-width="1.3"/>
+<text x="433" y="230" font-size="18" font-weight="650" fill="#366494">候选可行掩码</text>
+<text x="433" y="253" font-size="15" font-weight="400" fill="#19364a">对每条预测轨迹检查可行性</text>
+<text x="433" y="272" font-size="15" font-weight="400" fill="#19364a">形成当前控制步的合法动作集合</text>
+<path d="M565 169 V202" fill="none" stroke="#405873" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="42" y="205" width="290" height="81" rx="9" fill="#e4f4ee" stroke="#197257" stroke-width="1.3"/>
+<text x="55" y="230" font-size="18" font-weight="650" fill="#197257">PPO 候选评分</text>
+<text x="55" y="253" font-size="15" font-weight="400" fill="#19364a">结合上下文与候选特征逐条打分</text>
+<text x="55" y="272" font-size="15" font-weight="400" fill="#19364a">屏蔽非法项后采样或取最高分</text>
+<path d="M420 245 H335" fill="none" stroke="#405873" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="343" y="233" font-size="14" font-weight="400" fill="#19364a">有解</text>
+<path d="M185 169 V202" fill="none" stroke="#405873" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="420" y="324" width="290" height="81" rx="9" fill="#fff1dc" stroke="#945a19" stroke-width="1.3"/>
+<text x="433" y="349" font-size="18" font-weight="650" fill="#945a19">系统停车 · 索引 256</text>
+<text x="433" y="372" font-size="15" font-weight="400" fill="#19364a">仅当全部 256 条候选都不可行</text>
+<text x="433" y="391" font-size="15" font-weight="400" fill="#19364a">停车成为唯一合法动作</text>
+<path d="M565 286 V321" fill="none" stroke="#405873" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="42" y="324" width="290" height="81" rx="9" fill="#e8f1fb" stroke="#366494" stroke-width="1.3"/>
+<text x="55" y="349" font-size="18" font-weight="650" fill="#366494">提交动作与首步复核</text>
+<text x="55" y="372" font-size="15" font-weight="400" fill="#19364a">核对批次编号、动作索引与掩码</text>
+<text x="55" y="391" font-size="15" font-weight="400" fill="#19364a">执行端复核首步速度或停车命令</text>
+<path d="M185 286 V321" fill="none" stroke="#405873" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M420 364 H335" fill="none" stroke="#405873" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="42" y="441" width="290" height="81" rx="9" fill="#e8f1fb" stroke="#366494" stroke-width="1.3"/>
+<text x="55" y="466" font-size="18" font-weight="650" fill="#366494">仿真执行与回执</text>
+<text x="55" y="489" font-size="15" font-weight="400" fill="#19364a">推进动力学，读取新状态与实际命令</text>
+<text x="55" y="508" font-size="15" font-weight="400" fill="#19364a">回执通过后进入下一控制步</text>
+<path d="M185 405 V438" fill="none" stroke="#405873" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M42 481 H17 V128 H39" fill="none" stroke="#405873" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="420" y="472" font-size="18" font-weight="650" fill="#19364a">反馈给下一次决策</text>
+<text x="420" y="499" font-size="15" font-weight="400" fill="#19364a">新观测和实际施加的速度</text>
+<path d="M42 549H710" stroke="#bdccda"/>
+<text x="42" y="588" font-size="25" font-weight="650" fill="#19364a">策略网络内的两条计算路径</text>
+<rect x="42" y="610" width="290" height="81" rx="9" fill="#e4f4ee" stroke="#197257" stroke-width="1.3"/>
+<text x="55" y="635" font-size="18" font-weight="650" fill="#197257">上下文编码器</text>
+<text x="55" y="658" font-size="15" font-weight="400" fill="#19364a">36 维状态 + 2 维命令 + 1 维余时</text>
+<text x="55" y="677" font-size="15" font-weight="400" fill="#19364a">39 → 64 → 64</text>
+<rect x="420" y="610" width="290" height="81" rx="9" fill="#e4f4ee" stroke="#197257" stroke-width="1.3"/>
+<text x="433" y="635" font-size="18" font-weight="650" fill="#197257">共享候选编码器</text>
+<text x="433" y="658" font-size="15" font-weight="400" fill="#19364a">对 256 个候选应用同一组权重</text>
+<text x="433" y="677" font-size="15" font-weight="400" fill="#19364a">每条 16 → 64 → 64</text>
+<path d="M187 691V715H565V691" fill="none" stroke="#405873" stroke-width="2"/>
+<path d="M187 715 V738" fill="none" stroke="#405873" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M565 715 V738" fill="none" stroke="#405873" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="42" y="741" width="290" height="81" rx="9" fill="#e4f4ee" stroke="#197257" stroke-width="1.3"/>
+<text x="55" y="766" font-size="18" font-weight="650" fill="#197257">Actor · 逐候选评分</text>
+<text x="55" y="789" font-size="15" font-weight="400" fill="#19364a">上下文与每条编码拼接 → 1 个分数</text>
+<text x="55" y="808" font-size="15" font-weight="400" fill="#19364a">掩码决定可选动作</text>
+<rect x="420" y="741" width="290" height="81" rx="9" fill="#e4f4ee" stroke="#197257" stroke-width="1.3"/>
+<text x="433" y="766" font-size="18" font-weight="650" fill="#197257">Critic · 状态价值</text>
+<text x="433" y="789" font-size="15" font-weight="400" fill="#19364a">对合法候选的编码取均值</text>
+<text x="433" y="808" font-size="15" font-weight="400" fill="#19364a">与上下文拼接 → 1 个价值估计</text>
+<text x="42" y="853" font-size="16" font-weight="400" fill="#19364a">共享编码使轨迹重排时对应分数随之重排，价值汇聚保持不变。</text>
+</g></svg>

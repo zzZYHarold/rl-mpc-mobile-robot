@@ -4,10 +4,7 @@
 
 **融合强化学习（PPO）与采样式模型预测控制（Sampling MPC）的仿真代码、诊断分析与可复算研究结果**
 
-[![Code License: MIT](https://img.shields.io/badge/Code-MIT-1B365D.svg)](LICENSE)
-[![Data & Figures: CC BY 4.0](https://img.shields.io/badge/Data%20%26%20Figures-CC%20BY%204.0-0F766E.svg)](LICENSES/CC-BY-4.0.txt)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](requirements-demo.txt)
-[![Release](https://img.shields.io/badge/Results-v1.0.0-C2410C.svg)](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
+<p align="center"><a href="LICENSE"><img src="https://img.shields.io/badge/Code-MIT-1B365D.svg" alt="Code License: MIT" /></a> <a href="LICENSES/CC-BY-4.0.txt"><img src="https://img.shields.io/badge/Data%20%26%20Figures-CC%20BY%204.0-0F766E.svg" alt="Data & Figures: CC BY 4.0" /></a> <a href="requirements-demo.txt"><img src="https://img.shields.io/badge/Python-3.10%2B-3776AB.svg" alt="Python 3.10+" /></a> <a href="https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0"><img src="https://img.shields.io/badge/Results-v1.0.0-C2410C.svg" alt="Release v1.0.0" /></a></p>
 
 [English](README.en.md) · [系统架构](#系统架构) · [实验结果](#实验结果与诊断) · [实车演示](#实车演示与硬件边界) · [快速开始](#快速开始) · [复现数据](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
 
@@ -91,7 +88,7 @@
 
 ## 快速开始
 
-在 Linux / WSL 的 Python 3.10+ 环境下运行纯 CPU 采样 MPC 避障示例：
+在 Linux / WSL 的 Python 3.10+ 环境下，无需安装 PyTorch（仓内附轻量化 NumPy 导出的已训练 PPO 权重 `models/ppo_rl_mpc_demo.npz` 与 `models/ppo_rl_only_demo.npz`），纯 CPU 即可一键运行困难障碍地图上的 **纯 PPO / 纯采样 MPC / PPO + 采样 MPC** 三控制器对比：
 
 ```bash
 git clone https://github.com/zzZYHarold/rl-mpc-mobile-robot.git
@@ -99,17 +96,23 @@ cd rl-mpc-mobile-robot
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-demo.txt
-python scripts/run_demo.py --controller mpc --world simple --seed 7
+python scripts/run_demo.py --compare-all --world hard --seed 21
 ```
 
-参考输出（单位：米），轨迹保存至 `results/demo_mpc.png`：
+参考输出，三联轨迹对比图保存至 `results/demo_compare_hard.png`：
 
 ```text
-controller=mpc world=simple seed=7 success=True collision=False timeout=False path_length=8.756 steps=155 min_clearance=0.200
+rl_only world=hard seed=21 success=False collision=False steps=350 path=14.682m clr=0.060m
+mpc     world=hard seed=21 success=False collision=False steps=350 path=2.925m clr=0.245m
+rl_mpc  world=hard seed=21 success=True  collision=False steps=187 path=8.781m clr=0.171m
 ```
 
 <p align="center">
-  <img src="docs/figures/mpc-simple-seed7.png" alt="种子 7 纯采样 MPC 在简单障碍场景中的避障轨迹" width="440" />
+  <img src="docs/figures/demo-compare-hard-seed21.png" alt="困难地图 hard (seed 21) 上纯 PPO、纯采样 MPC 与 PPO + 采样 MPC 的三联轨迹对比" width="100%" />
+</p>
+
+<p align="center">
+  <sub>困难场景 <code>hard</code>（seed 21）单图对比示例：纯 PPO 偏离目标超时，纯采样 MPC 陷入局部障碍兜超时，PPO + Sampling MPC 从下方通道绕行并在 187 步零碰撞到达（全量百图统计见上方 Phase 7C 基准）。</sub>
 </p>
 
 ### 单元测试与一键复算重绘

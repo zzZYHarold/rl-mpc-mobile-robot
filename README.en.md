@@ -4,10 +4,7 @@
 
 **Simulation code, diagnostic studies, and reproducible research results combining Proximal Policy Optimization (PPO) with Sampling MPC**
 
-[![Code License: MIT](https://img.shields.io/badge/Code-MIT-1B365D.svg)](LICENSE)
-[![Data & Figures: CC BY 4.0](https://img.shields.io/badge/Data%20%26%20Figures-CC%20BY%204.0-0F766E.svg)](LICENSES/CC-BY-4.0.txt)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](requirements-demo.txt)
-[![Release](https://img.shields.io/badge/Results-v1.0.0-C2410C.svg)](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
+<p align="center"><a href="LICENSE"><img src="https://img.shields.io/badge/Code-MIT-1B365D.svg" alt="Code License: MIT" /></a> <a href="LICENSES/CC-BY-4.0.txt"><img src="https://img.shields.io/badge/Data%20%26%20Figures-CC%20BY%204.0-0F766E.svg" alt="Data & Figures: CC BY 4.0" /></a> <a href="requirements-demo.txt"><img src="https://img.shields.io/badge/Python-3.10%2B-3776AB.svg" alt="Python 3.10+" /></a> <a href="https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0"><img src="https://img.shields.io/badge/Results-v1.0.0-C2410C.svg" alt="Release v1.0.0" /></a></p>
 
 [中文](README.md) · [Architecture](#system-architecture) · [Results](#experimental-results--diagnostics) · [Hardware Demo](#real-robot-demo--hardware-boundaries) · [Quick Start](#quick-start) · [Release Data](https://github.com/zzZYHarold/rl-mpc-mobile-robot/releases/tag/results-v1.0.0)
 
@@ -91,7 +88,7 @@ Interleaving the three empty-map training starts across seeds 25–27 (300-step 
 
 ## Quick Start
 
-Run the CPU-only sampling MPC simulation example on Linux or WSL (Python 3.10+):
+Run a CPU-only 3-way obstacle-avoidance comparison (**Pure PPO vs. Pure Sampling MPC vs. PPO + Sampling MPC**) on Linux or WSL (Python 3.10+) with zero PyTorch installation required—lightweight NumPy actor weights (`models/ppo_rl_mpc_demo.npz` and `models/ppo_rl_only_demo.npz`, exported from trained checkpoints) are bundled directly in the repository:
 
 ```bash
 git clone https://github.com/zzZYHarold/rl-mpc-mobile-robot.git
@@ -99,17 +96,23 @@ cd rl-mpc-mobile-robot
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-demo.txt
-python scripts/run_demo.py --controller mpc --world simple --seed 7
+python scripts/run_demo.py --compare-all --world hard --seed 21
 ```
 
-Reference output (lengths in metres), saving `results/demo_mpc.png`:
+Reference output, saving the side-by-side trajectory triptych to `results/demo_compare_hard.png`:
 
 ```text
-controller=mpc world=simple seed=7 success=True collision=False timeout=False path_length=8.756 steps=155 min_clearance=0.200
+rl_only world=hard seed=21 success=False collision=False steps=350 path=14.682m clr=0.060m
+mpc     world=hard seed=21 success=False collision=False steps=350 path=2.925m clr=0.245m
+rl_mpc  world=hard seed=21 success=True  collision=False steps=187 path=8.781m clr=0.171m
 ```
 
 <p align="center">
-  <img src="docs/figures/mpc-simple-seed7.png" alt="Sampling MPC trajectory around obstacles in the simple world with seed 7" width="440" />
+  <img src="docs/figures/demo-compare-hard-seed21.png" alt="Three-controller trajectory comparison on hard world seed 21: Pure PPO, Pure Sampling MPC, and PPO + Sampling MPC" width="100%" />
+</p>
+
+<p align="center">
+  <sub>Single-map illustration on <code>hard</code> (seed 21): Pure PPO overshoots and times out, Pure Sampling MPC stalls in a local obstacle pocket, while PPO + Sampling MPC routes cleanly through the lower corridor in 187 steps with zero collisions (see Phase 7C above for aggregate 100-map statistics).</sub>
 </p>
 
 ### Tests & One-Command Figure Replot

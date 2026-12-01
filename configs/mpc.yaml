@@ -1,0 +1,20 @@
+seed: 7
+horizon: 20
+num_samples: 1024
+dt: 0.1
+v_limits: [0.0, 0.6]
+omega_limits: [-1.5, 1.5]
+v_noise: 0.22
+omega_noise: 0.90
+control_hold: 2
+safety_margin: 0.22
+
+weights:
+  goal: 28.0
+  running_goal: 0.5
+  heading: 1.5
+  obstacle: 900.0
+  collision: 1000000.0
+  control_effort: 0.05
+  smoothness: 0.20
+  tracking: 10.0

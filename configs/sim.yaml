@@ -1,0 +1,46 @@
+seed: 7
+dt: 0.1
+map_size: 8.0
+start: [-3.0, -3.0, 0.7853981634]
+goal: [3.0, 3.0]
+robot_radius: 0.18
+goal_tolerance: 0.30
+max_steps: 350
+v_limits: [0.0, 0.6]
+omega_limits: [-1.5, 1.5]
+lidar_num_rays: 32
+lidar_max_range: 3.0
+
+# Fixed Phase 1 / simple world.
+obstacles:
+  - {x: -1.2, y: -1.0, radius: 0.55}
+  - {x: 0.35, y: 0.65, radius: 0.65}
+  - {x: 1.65, y: 1.40, radius: 0.50}
+
+# Random worlds are regenerated on every reset from the Gymnasium RNG.
+worlds:
+  random:
+    num_obstacles: 4
+    radius_range: [0.35, 0.65]
+    endpoint_clearance: 0.75
+    obstacle_clearance: 0.15
+    feasibility_clearance: 0.05
+    grid_resolution: 0.10
+    max_world_attempts: 200
+  hard:
+    num_obstacles: 7
+    radius_range: [0.35, 0.60]
+    endpoint_clearance: 0.75
+    obstacle_clearance: 0.10
+    feasibility_clearance: 0.05
+    grid_resolution: 0.10
+    max_world_attempts: 300
+
+# Dense reward is present for Gymnasium completeness and future Phase 3 RL.
+reward:
+  progress: 10.0
+  step: 0.01
+  angular: 0.02
+  smoothness: 0.01
+  success: 100.0
+  collision: 100.0

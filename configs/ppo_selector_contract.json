@@ -1,0 +1,22 @@
+{
+  "schema": "ppo_selector_contract_v1",
+  "adapter": "configs/ppo_c0_adapter.json",
+  "deadline_ticks": 900,
+  "reference": {
+    "spacing": 0.05,
+    "fine": false
+  },
+  "reward": {
+    "step_cost": 0.01,
+    "success": 100.0,
+    "collision": 100.0,
+    "command_change_lambda": 0.01
+  },
+  "stop_action": 256,
+  "research_budget": {
+    "episodes": 0,
+    "ppo_inferences": 0,
+    "training_steps": 0,
+    "hardware_outputs": 0
+  }
+}

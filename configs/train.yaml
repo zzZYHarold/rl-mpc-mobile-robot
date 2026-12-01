@@ -1,0 +1,18 @@
+policy: MlpPolicy
+total_timesteps: 50000
+learning_rate: 0.0003
+n_steps: 2048
+batch_size: 64
+n_epochs: 10
+gamma: 0.99
+gae_lambda: 0.95
+clip_range: 0.20
+seed: 21
+default_world: random
+device: cpu
+model_dir: results/models
+log_dir: results/logs
+
+# PPO local-waypoint is a 2 Hz high-level policy over 10 Hz MPC.
+local_waypoint_n_steps: 256
+local_waypoint_gamma: 0.9509900499

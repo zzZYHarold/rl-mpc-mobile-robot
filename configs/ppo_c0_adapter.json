@@ -1,0 +1,77 @@
+{
+  "observation": {
+    "lidar_max_range_m": 3.0,
+    "map_size_m": 8.0,
+    "observation_contract": "body_goal_v1",
+    "v_max_m_s": 0.2,
+    "omega_max_rad_s": 0.25,
+    "command_v_max_m_s": 0.05,
+    "command_omega_max_rad_s": 0.1
+  },
+  "waypoint_hold_steps": 5,
+  "goal_tolerance_m": 0.15,
+  "mpc": {
+    "seed": 7,
+    "horizon": 90,
+    "num_samples": 256,
+    "dt": 0.1,
+    "v_limits": [
+      0,
+      0.05
+    ],
+    "omega_limits": [
+      -0.1,
+      0.1
+    ],
+    "v_noise": 0.05,
+    "omega_noise": 0.08,
+    "control_hold": 5,
+    "safety_margin": 0.18,
+    "weights": {
+      "goal": 28.0,
+      "running_goal": 60.0,
+      "heading": 1.5,
+      "obstacle": 900.0,
+      "collision": 1000000.0,
+      "control_effort": 0.05,
+      "smoothness": 0.2,
+      "tracking": 10.0
+    },
+    "prediction_timing": {
+      "near_steps": 20,
+      "minimum_travel_m": 1.2,
+      "minimum_turn_rad": 1.0,
+      "max_far_dt_s": 0.6
+    },
+    "robot_footprint": {
+      "type": "rectangle",
+      "length_m": 0.62,
+      "width_m": 0.585,
+      "margin_m": 0.0
+    },
+    "hard_safety_buffer_m": 0.03,
+    "soft_obstacle_aggregation": "max",
+    "soft_obstacle_step_scale": 0.25,
+    "prediction_command_slew": {
+      "linear_acceleration_mps2": 1.0,
+      "linear_deceleration_mps2": 2.0,
+      "angular_acceleration_radps2": 4.0
+    },
+    "prediction_actuator_model": {
+      "v_state_decay": 0.69,
+      "v_command_gain": 0.31,
+      "omega_state_decay": 0.86,
+      "omega_command_gain": 0.14
+    },
+    "cost_profile": "normalized",
+    "goal_slowdown_time_s": 1.0,
+    "prediction_v_limits": [
+      0,
+      0.05
+    ],
+    "prediction_omega_limits": [
+      -0.1,
+      0.1
+    ]
+  }
+}

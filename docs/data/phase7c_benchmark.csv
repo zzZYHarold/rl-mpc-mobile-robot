@@ -1,0 +1,9 @@
+profile,controller,success_rate,collision_rate,timeout_rate,path_length_m,smoothness_proxy,avg_mpc_solve_ms
+clean,pure_ppo,0.0333,0.0,0.9667,12.788,0.0234,
+clean,pure_mpc,0.8800,0.0,0.1200,7.837,0.0681,2.609
+clean,rl_mpc_lambda0,0.8533,0.0,0.1467,7.625,0.0446,2.955
+clean,rl_mpc_lambda_star,0.8533,0.0,0.1467,7.691,0.0420,2.971
+combined_mismatch,pure_ppo,0.0400,0.0,0.9600,13.142,0.0317,
+combined_mismatch,pure_mpc,0.8600,0.0,0.1400,7.646,0.0664,2.618
+combined_mismatch,rl_mpc_lambda0,0.8533,0.0,0.1467,7.663,0.0433,2.957
+combined_mismatch,rl_mpc_lambda_star,0.8333,0.0,0.1667,7.613,0.0408,2.961

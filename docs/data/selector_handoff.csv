@@ -1,0 +1,7 @@
+training_seed,start,pure_ppo_tick,mpc_to_ppo_tick,ppo_to_mpc_tick,pure_mpc_tick,hard_gate_overrides
+25,upper,,,245,96,0
+25,lower,65,75,111,96,0
+26,upper,65,75,111,96,0
+26,lower,,,245,96,0
+27,upper,65,75,111,96,0
+27,lower,,,245,96,0

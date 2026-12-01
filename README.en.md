@@ -6,10 +6,9 @@
 
 ## One candidate-selection decision
 
-<a href="docs/figures/selector-en.svg"><picture>
-  <source media="(max-width: 600px)" srcset="docs/figures/selector-en-mobile.svg">
-  <img src="docs/figures/selector-en.png" alt="MPC generates and screens 256 trajectories. PPO selects a legal index, the executor checks its first command and the simulated plant returns feedback. The lower panel expands the actor and critic.">
-</picture></a>
+<picture><source media="(max-width: 600px)" srcset="docs/figures/selector-en-mobile.svg"><img src="docs/figures/selector-en.png" alt="MPC generates and screens 256 trajectories. PPO selects a legal index, the executor checks its first command and the simulated plant returns feedback. The lower panel expands the actor and critic."></picture>
+
+[Open the vector diagram](docs/figures/selector-en.svg)
 
 **Predict.** Every 0.1 s of simulated time, MPC rolls out 256 velocity sequences using the robot state, goal, obstacle geometry and map bounds. It summarizes each trajectory with 16 features, including the first linear and angular velocities, predicted endpoint, progress toward the goal and minimum clearance. The candidate generator defines these features and constructs the feasibility mask. [Candidate generator and feature definitions](rl_mpc/controllers/candidate_selector.py)
 

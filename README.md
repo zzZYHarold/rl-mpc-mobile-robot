@@ -6,10 +6,9 @@
 
 ## 一次候选选择如何发生
 
-<a href="docs/figures/selector-zh.svg"><picture>
-  <source media="(max-width: 600px)" srcset="docs/figures/selector-zh-mobile.svg">
-  <img src="docs/figures/selector-zh.png" alt="MPC 生成并筛查 256 条候选；PPO 选择合法索引，执行端复核首步命令，仿真回执进入下一步。下部展开 Actor 和 Critic。">
-</picture></a>
+<picture><source media="(max-width: 600px)" srcset="docs/figures/selector-zh-mobile.svg"><img src="docs/figures/selector-zh.png" alt="MPC 生成并筛查 256 条候选；PPO 选择合法索引，执行端复核首步命令，仿真回执进入下一步。下部展开 Actor 和 Critic。"></picture>
+
+[查看矢量原图](docs/figures/selector-zh.svg)
 
 **预测。** 每个 0.1 秒的仿真控制步，MPC 使用机器人状态、目标、障碍物几何和地图边界推演 256 条速度序列。每条轨迹压缩为 16 个特征，其中包括首步线速度与角速度、预测终点、朝目标推进的距离和最小净空。读者可以在源码里看到完整特征表和可行性掩码的生成过程。[候选生成与特征](rl_mpc/controllers/candidate_selector.py)
 
